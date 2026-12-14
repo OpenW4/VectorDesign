@@ -79,6 +79,26 @@ pub(crate) fn run_fired(app: &mut VectorcraftApp, ctx: &egui::Context, fired: &F
         }
         return;
     }
+    // Changing only the borrowed tool is safe between a drawing tool's clicks. Use the
+    // firing chord so a Cmd/Ctrl release before dispatch cannot turn it into a permanent switch.
+    if fired.source == FireSource::Key
+        && fired.phase != FirePhase::Release
+        && command.id == "tool.switchSelectionTools"
+        && fired.mods.cmd
+        && app.session.prefs.keep_drawing_tool_during_selection_hold
+    {
+        let mods = vectorcraft_tools::Mods { cmd: true, ctrl: fired.mods.ctrl, shift: fired.mods.shift, alt: fired.mods.alt, space: false };
+        let hold_is_current = ctx.input(|input| {
+            input.focused
+                && input.modifiers.command
+                && !input.events.iter().skip(fired.place.map_or(0, |place| place.saturating_add(1))).any(selection_hold_ended)
+        });
+        if app.session.switch_lent_selection_tool(&mods, hold_is_current && fired.phase == FirePhase::Press).is_some() {
+            app.canvas.hover_cursor = None;
+            ctx.request_repaint();
+            return;
+        }
+    }
     // While a tool's gesture runs, keys run no command; the active tool's own shortcut, between clicks, chooses it
     // again, which ends the gesture. The view's own zoom keys navigate without ending the gesture, as the canvas's
     // commands did.
@@ -137,12 +157,31 @@ pub(crate) fn run_fired(app: &mut VectorcraftApp, ctx: &egui::Context, fired: &F
         }
         return;
     }
+    #[cfg(windows)]
+    let original_read = if fired.source == FireSource::Key && command.id.starts_with("edit.paste") {
+        crate::sysclip::shortcut_offer(ctx, fired.time).map(|offer| app.services.clipboard_read_later.replace(offer))
+    } else {
+        None
+    };
     match menu_target(command).or_else(|| clicked_row(app, fired.source, command)) {
         Some((id, params)) => crate::menus::invoke(app, &id, params),
         None => crate::menus::invoke(app, &command.id, shortcut_params(command)),
     }
+    #[cfg(windows)]
+    if let Some(original_read) = original_read {
+        app.services.clipboard_read_later = original_read;
+    }
     if picked {
         crate::palette::record_pick(app, command);
+    }
+}
+
+/// A physical release or loss of focus ends the current temporary selection-tool choice.
+pub(crate) fn selection_hold_ended(event: &egui::Event) -> bool {
+    match event {
+        egui::Event::WindowFocused(false) => true,
+        egui::Event::ModifiersChanged(mods) => !mods.command,
+        _ => false,
     }
 }
 
@@ -350,11 +389,12 @@ fn clicked_row(app: &VectorcraftApp, source: FireSource, c: &CommandRef) -> Opti
     Some(crate::menus::click_target(&row.label, &c.id, &c.params))
 }
 
-/// Params used when a shortcut invokes its command. The named panel function keys retain their
-/// toggle action when their bindings are reassigned.
+/// The named panel function keys toggle the tab group even when their bindings are reassigned.
+/// This function adds `toggle` and `toggleGroup` only when the command omits `toggle`.
 fn shortcut_params(c: &CommandRef) -> serde_json::Value {
     let mut params = if c.params.is_null() { json!({}) } else { c.params.clone() };
     if c.id == "window.panel"
+        && params.get("toggle").is_none()
         && matches!(
             params.get("panel").and_then(serde_json::Value::as_str),
             Some(

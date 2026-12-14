@@ -21,6 +21,7 @@ pub mod char_style_options;
 pub mod check_spelling;
 pub mod circle_options;
 pub mod color_balance;
+mod color_context;
 pub mod color_group_options;
 pub mod color_guide_options;
 pub(crate) mod color_picker;
@@ -60,12 +61,14 @@ pub mod flattener_presets;
 pub(crate) mod form;
 pub(crate) mod free_distort;
 pub mod freehand;
+pub(crate) mod glyph_snap_options;
 pub(crate) mod gradient_stop;
 pub mod graph_data;
 pub mod graph_design;
 pub mod graph_type;
 pub mod graphic_style_options;
 pub mod halftone;
+mod halftone_pictures;
 pub(crate) mod host;
 pub mod hpgl_options;
 pub mod hyphenation;
@@ -179,6 +182,7 @@ pub(crate) mod variation;
 pub mod warichu;
 mod warp_effect;
 pub mod width_point;
+pub mod workspace_options;
 
 pub use document_setup::open as open_document_setup;
 pub use effect::open as open_effect_dialog;
@@ -258,6 +262,9 @@ mod tests_psd;
 
 #[cfg(test)]
 mod tests_print;
+
+#[cfg(test)]
+mod tests_print_ppd;
 
 #[cfg(test)]
 mod tests_print_presets;
