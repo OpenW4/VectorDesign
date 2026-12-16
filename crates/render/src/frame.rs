@@ -31,8 +31,9 @@ impl std::hash::Hasher for PtrHasher {
 
 pub(crate) type PtrMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<PtrHasher>>;
 
-/// Source node, effect slot, ink plane and whether its editor marks paint neutrally.
-pub(crate) type RasterKey = (usize, usize, Ink, bool);
+/// Source node, effect slot, ink plane, whether its editor marks paint neutrally and whether a
+/// transparent Bitmap effect around it paints its ink passes ([`Renderer::raster_key`]).
+pub(crate) type RasterKey = (usize, usize, Ink, bool, bool);
 
 /// The key of a cached stroke outline: ([`Renderer::stroke_owner`] of what owns the stroke, the
 /// stroke's place in it, width bits, tolerance level).
@@ -142,6 +143,7 @@ pub(crate) struct TypeEdgeEntry {
     /// The output pixel at the image's top-left corner.
     pub(crate) origin: (f64, f64),
     pub(crate) image: Arc<Pixmap>,
+    pub(crate) contour_fallbacks: usize,
 }
 
 /// How deep inline graphics nest (text in a symbol shown inline in text…) before they draw nothing.
@@ -154,6 +156,9 @@ pub(crate) static MISSING_INLINE_LOGGED: std::sync::atomic::AtomicBool = std::sy
 pub struct FrameStats {
     pub drawn: usize,
     pub culled: usize,
+    /// Contour gradients drawn with their first stop when rasterization could not proceed.
+    /// A raster drawn at reduced resolution does not add to this count.
+    pub contour_fallbacks: usize,
     /// How many times the frame's symbol boxes measured symbol art ([`SymbolBoxes::art_measured`]):
     /// the art boxes of symbols and how far the effects in their art paint past it. Pattern tiles
     /// and placed documents measure with symbol boxes of their own, which are not counted.
@@ -230,6 +235,7 @@ pub(crate) struct Frame<'a> {
     /// Set the flag if the incomplete paint would need a full render.
     pub(crate) patch: Option<&'a std::cell::Cell<bool>>,
     pub(crate) doc: &'a Document,
+    pub(crate) brush_plate: Option<&'a vectorcraft_doc::BrushPlate>,
     /// Original resources while drawing separated art. Opacity masks read these colors.
     pub(crate) unseparated: Option<&'a Document>,
     /// `doc`'s symbol art boxes, which culling measures symbol instances by ([`SymbolBoxes::quick`]).
