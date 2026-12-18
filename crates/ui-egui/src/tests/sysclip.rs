@@ -43,6 +43,8 @@ pub(super) struct Board {
     text_only_has: bool,
     /// How many times `has` was asked.
     has_calls: usize,
+    /// How many times the text alone was read.
+    text_reads: usize,
     /// The clipboard's change counter: every copy and every write moves it.
     changes: u64,
     /// Another app copies this right after the app's next read of the paste order.
@@ -126,8 +128,12 @@ impl ClipboardBackend for Fake {
     }
 
     fn read(&mut self, mimes: &[&str], _limit: u64) -> Result<Option<Flavor>, ClipboardError> {
-        if mimes == [TEXT] && self.board().busy_text_probe {
-            return Err(ClipboardError::Busy);
+        if mimes == [TEXT] {
+            let mut b = self.board();
+            b.text_reads += 1;
+            if b.busy_text_probe {
+                return Err(ClipboardError::Busy);
+            }
         }
         if mimes == [BITMAP] {
             let mut b = self.board();
@@ -1363,6 +1369,19 @@ fn an_address_without_a_usable_bitmap_survives_a_busy_text_probe() {
     }
 }
 
+/// A paste read off the UI thread reads a picture address once when the clipboard has no bitmap
+/// to take its place, and pastes the address.
+#[test]
+fn an_address_without_a_bitmap_is_read_once() {
+    let address = b"https://example.com/cat.png";
+    let (mut app, board) = app();
+    app.services.clipboard_changes = None;
+    copy_elsewhere(&board, vec![(TEXT, address.to_vec())]);
+    let pasted = system_read(&mut app, true).unwrap().expect("the address");
+    assert_eq!((pasted.mime, pasted.data), (TEXT, address.to_vec()));
+    assert_eq!(board.lock().unwrap().text_reads, 1);
+}
+
 /// A queued bitmap transfer can start after a subsequent copy. Check the text only after
 /// the worker returns the bitmap, and stop if that check cannot establish a match.
 #[test]
@@ -1587,4 +1606,19 @@ fn on_the_web_a_picture_the_host_read_from_a_paste_pastes() {
     let svg = r#"<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>"#;
     app.paste_from_host(&ctx, Flavour { mime: SVG, data: svg.as_bytes().to_vec() }, egui::Modifiers::COMMAND);
     assert!(matches!(pasted(&app)[0].kind, NodeKind::Path { .. }));
+}
+
+#[test]
+fn on_the_web_a_paste_under_the_home_screen_leaves_the_covered_document_alone() {
+    let mut app = web_app();
+    run(&mut app, "file.new", json!({"width": 400, "height": 300}));
+    run(&mut app, "app.home", json!({}));
+    let ctx = crate::testing::ui_context();
+    app.paste_from_host(&ctx, Flavour { mime: PNG, data: blue_png() }, egui::Modifiers::COMMAND);
+    assert_eq!(count(&app), 0, "nothing is pasted into the covered document");
+    assert!(app.ui.home.is_some(), "the Home screen stays");
+    // Back on the document, the same paste goes in.
+    app.ui.home = None;
+    app.paste_from_host(&ctx, Flavour { mime: PNG, data: blue_png() }, egui::Modifiers::COMMAND);
+    assert_eq!(count(&app), 1);
 }

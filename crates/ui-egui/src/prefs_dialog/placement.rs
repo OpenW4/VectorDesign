@@ -43,15 +43,24 @@ pub(super) const PREF_PLACEMENT: &[Page] = &[
             section("Increments", &["keyboardIncrement", "constrainAngle", "cornerRadius", "pasteOffset"]),
             section(
                 "Drawing and Editing Paths",
-                &["disableAutoAddDelete", "interpolateControlPoints", "deleteKeepsPathsJoined", "doubleClickAddsAnchorPoints", "easeArcEnds"],
+                &[
+                    "disableAutoAddDelete",
+                    "interpolateControlPoints",
+                    "deleteKeepsPathsJoined",
+                    "doubleClickAddsAnchorPoints",
+                    "easeArcEnds",
+                    "paintbrushClickDrawsDot",
+                ],
             ),
             section(
                 "Objects and Transform",
                 &[
                     "usePreviewBounds",
+                    "alignOpticalCenters",
                     "transformPatternTiles",
                     "scaleCorners",
                     "scaleStrokes",
+                    "trimInnerStrokeLobes",
                     "doubleClickToIsolate",
                     "openEyedropperOptions",
                     "openPathfinderOptions",
@@ -67,6 +76,7 @@ pub(super) const PREF_PLACEMENT: &[Page] = &[
                     "usePreciseCursors",
                     "displayPrintSize",
                     "boundingBoxWhileMovingAndDrawing",
+                    "wholeInkPercents",
                     "showToolTips",
                     "showToolCards",
                     "showHomeScreen",
@@ -105,6 +115,7 @@ pub(super) const PREF_PLACEMENT: &[Page] = &[
                     "marqueeSelection",
                     "objectSelectionByPathOnly",
                     "selectInsideUnfilledShapes",
+                    "selectNewlyDrawnObjects",
                     "highlightSimilarObjects",
                     "snapToPointTolerance",
                     "ctrlClickSelectsBehind",
@@ -166,7 +177,16 @@ pub(super) const PREF_PLACEMENT: &[Page] = &[
             section("", &["__smartGuides"]),
             section(
                 "Guides",
-                &["alignmentGuides", "transformToolsGuides", "spacingGuides", "distanceGuides", "constructionGuides", "constructionAngles"],
+                &[
+                    "alignmentGuides",
+                    "transformToolsGuides",
+                    "spacingGuides",
+                    "distanceGuides",
+                    "constructionGuides",
+                    "constructionAngles",
+                    "typePathAngleTicks",
+                    "rotationAngleTicks",
+                ],
             ),
             section("Highlights and Labels", &["smartGuideColor", "objectHighlighting", "anchorPathLabels", "measurementLabels"]),
             section(
@@ -180,7 +200,7 @@ pub(super) const PREF_PLACEMENT: &[Page] = &[
     Page {
         id: "Plug-ins & Scratch Disks",
         sections: &[
-            section("Plug-ins", &["pluginsFolder", "pluginInstructionBudget"]),
+            section("Plug-ins", &["pluginsFolder", "pluginInstructionBudget", "showCenterlineCommand"]),
             section("Scratch Disks", &["scratchPrimary", "scratchSecondary"]),
         ],
     },
